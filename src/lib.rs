@@ -3,7 +3,7 @@
 //! Two integration shapes:
 //!
 //! 1. **Source driver** — `generate://...` URIs. Register via
-//!    [`register_source`] on a [`SourceRegistry`]. Opening a generate URI
+//!    [`register_source`] on a [`SourceRegistry`](oxideav_core::SourceRegistry). Opening a generate URI
 //!    returns a [`SourceOutput::Frames`](oxideav_core::SourceOutput)
 //!    handle (`Box<dyn FrameSource>`) — frames are produced natively;
 //!    no container or decoder runs in front of them.
@@ -129,7 +129,7 @@ pub use source::{open_generate_frames, register_source};
 /// `ctx.filters`). Callers that only want one half can keep using the
 /// helpers directly.
 ///
-/// Also wired into [`oxideav_meta::register_all`] via the
+/// Also wired into `oxideav_meta::register_all` via the
 /// [`oxideav_core::register!`] macro below.
 pub fn register(ctx: &mut oxideav_core::RuntimeContext) {
     source::register_source(&mut ctx.sources);

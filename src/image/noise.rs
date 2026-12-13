@@ -14,7 +14,7 @@
 //!   point holds a pseudo-random scalar in `[-1, 1]`; a sample at
 //!   `(x, y)` smoothstep-interpolates the four surrounding lattice
 //!   values. The smoothstep is the same quintic
-//!   `t³·(t·(6t − 15) + 10)` `fade` curve [`perlin2`] uses, so the
+//!   `t³·(t·(6t − 15) + 10)` `fade` curve `perlin2` uses, so the
 //!   surface is C²-continuous along cell boundaries. Distinct from
 //!   gradient noise: value noise has axis-aligned blocky low-frequency
 //!   character because the lattice values themselves (not gradients of

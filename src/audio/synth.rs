@@ -1270,7 +1270,7 @@ fn adsr_envelope(
 }
 
 /// ADSR-enveloped tone: a base oscillator (`wave`) scaled sample-by-sample
-/// by a piecewise-linear [`adsr_envelope`].
+/// by a piecewise-linear `adsr_envelope`.
 ///
 /// `attack_s` / `decay_s` / `release_s` are segment durations in seconds
 /// and `sustain` is the hold level in `[0, 1]`; the sustain segment fills

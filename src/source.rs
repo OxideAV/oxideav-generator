@@ -3,11 +3,11 @@
 //! Parses a query-string-shaped URI like
 //! `generate://synth?type=sine&freq=440&duration=5`, dispatches to the
 //! matching generator, and returns it as a
-//! [`FrameSource`](oxideav_core::FrameSource) — frames are produced
-//! natively (audio: one [`AudioFrame`](oxideav_core::AudioFrame) per
+//! [`FrameSource`] — frames are produced
+//! natively (audio: one [`AudioFrame`] per
 //! call until the configured duration is exhausted; image: a single
-//! still [`VideoFrame`](oxideav_core::VideoFrame) followed by `Eof`;
-//! video: one [`VideoFrame`](oxideav_core::VideoFrame) per call until
+//! still [`VideoFrame`] followed by `Eof`;
+//! video: one [`VideoFrame`] per call until
 //! the configured frame count is exhausted).
 //!
 //! No container layer is involved — the executor consumes
