@@ -59,6 +59,10 @@ fn main() {
         }};
     }
     legacy!("xc", xc, &[("color", "red")]);
+    // The colour parser runs once per image: an X11 name (found after
+    // the CSS table) and a CIELAB function must not show next to `xc`.
+    legacy!("xc x11 name", xc, &[("color", "SteelBlue4")]);
+    legacy!("xc lab()", xc, &[("color", "lab(50,20,30)")]);
     legacy!("checkerboard", pattern, &[("size", "32")]);
     legacy!("linear south", gradient, &[("from", "red"), ("to", "blue")]);
     legacy!(

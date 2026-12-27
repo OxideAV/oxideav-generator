@@ -6,6 +6,41 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 
 ## [Unreleased]
 
+### Added
+
+- Colour parser: the 318 X11 colour names that are not CSS names — the
+  numbered shades (`red3`, `SteelBlue4`, …) and names such as
+  `LightGoldenrod` or `NavyBlue`, with or without spaces — and the
+  functional forms `hsv()` / `hsb()`, `hwb()`, `cmyk()`, `graya()`,
+  `lab()` / `cielab()` / `lch()` (CIELAB relative to D50) and
+  `oklab()` / `oklch()`, each with an optional alpha. Hues may be
+  written as a percentage of a turn. They work wherever a colour is
+  taken: `gradient:red3-SteelBlue4`,
+  `radial-gradient:hsb(120,100%,100%)-black`,
+  `plasma:lab(50,-20,30)-white`, `xc:`, pattern and noise colours
+  ([#7](https://github.com/OxideAV/oxideav-generator/issues/7)).
+- `benches/mpps.rs`: `xc x11 name` and `xc lab()` cases.
+
+### Changed
+
+- Functional colours keep the precision they are written with
+  (`palette::parse_color_unit`): `rgb(10%, 20%, 30%)` is 0.1 / 0.2 /
+  0.3 and `rgba(255, 0, 0, 0.3)` has alpha 0.3, where both used to be
+  rounded to 8 bits first. 16-bit and float stills now receive the
+  exact colour, and 16-bit gradients between such colours agree with
+  `magick … -depth 16` within one level. 8-bit stills of gradients
+  whose endpoints are functional colours with a fractional alpha or
+  channel can differ from 0.1.7 by one level; named and hex colours
+  are byte-identical (`tests/pinned_bytes.rs`). `palette::parse_color`
+  returns the same bytes as before for every form it already took.
+- Non-finite components (`rgb(nan, 0, 0)`) are refused.
+- Still-image throughput is unchanged (1920 × 1080, serial, best of 4
+  interleaved runs before / after, MP/s): solid colour 24946 / 25326,
+  angled linear gradient 431 / 431, radial 339 / 330, linear-light
+  angled 144 / 138, two-colour plasma 91 / 88, fractal plasma 83 / 83,
+  Perlin 56 / 56 — differences within the run-to-run spread of a
+  loaded machine. The colour parser runs once per image.
+
 ## [0.1.7](https://github.com/OxideAV/oxideav-generator/compare/v0.1.6...v0.1.7) - 2026-12-13
 
 ### Other

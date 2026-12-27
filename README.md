@@ -439,14 +439,44 @@ New generators, same run: 16-bit and float angled gradients 345 and
 186, Gaussian 19, Poisson 29. With `threads=4`: angled gradient 1214
 MP/s, conic 258, Gaussian noise 89, Perlin noise 194.
 
-## CSS colour parser
+## Colour parser
 
-Hand-rolled. Accepts the 148 CSS Color 4 named colours (plus
-`transparent` / `none`), the X11 `gray0`…`gray100` percent greys,
-`rgb()` / `rgba()` / `srgb()` / `srgba()` / `gray()` / `hsl()` /
-`hsla()` (numbers or percentages), and `#RGB`, `#RGBA`, `#RRGGBB`,
-`#RRGGBBAA`, `#RRRRGGGGBBBB`, `#RRRRGGGGBBBBAAAA`. Bare `gray` / `grey`
-follow CSS (128); ImageMagick's own table uses 126 / 190.
+Hand-rolled (`image::palette::parse_color`, `parse_color_unit`); every
+colour argument of every generator and pseudo-image specification goes
+through it.
+
+- **Names**: the 148 CSS Color 4 named colours (plus `transparent` /
+  `none`), the X11 names CSS lacks — the numbered shades (`red3`,
+  `SteelBlue4`) and names such as `LightGoldenrod` or `NavyBlue`, 318
+  in all, with or without spaces — and the X11 `gray0`…`gray100`
+  percent greys. A name both tables define (`gray`, `green`, `maroon`,
+  `purple`) has its CSS value; ImageMagick's own table has `gray` at
+  126 and `grey` at 190.
+- **Hex**: `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `#RRRRGGGGBBBB`,
+  `#RRRRGGGGBBBBAAAA`.
+- **Functions**, each with an optional alpha, arguments separated by
+  commas, spaces or `/`:
+
+  | form | components |
+  |------|------------|
+  | `rgb()` `rgba()` `srgb()` `srgba()` | 0–255 numbers or percentages |
+  | `gray()` `grey()` `graya()` | one 0–255 number or percentage |
+  | `hsl()` `hsla()` | hue, saturation, lightness (CSS Color 4 §7) |
+  | `hsv()` `hsb()` `hsva()` `hsba()` | hue, saturation, value (hexcone model) |
+  | `hwb()` `hwba()` | hue, whiteness, blackness (CSS Color 4 §8) |
+  | `cmyk()` `cmyka()` | profile-less: `r = (1 − c)(1 − k)` |
+  | `lab()` `cielab()` `lch()` | CIELAB / LCh relative to D50, `L` 0–100 |
+  | `oklab()` `oklch()` | Oklab / OkLCh, `L` 0–1 |
+
+  Hues are degrees (any real, wrapped) or a percentage of a turn;
+  saturation, lightness, value, whiteness, blackness and the CMYK inks
+  are percentages or 0–1 fractions. Colours outside the sRGB gamut are
+  clamped per component.
+
+A colour is read at the precision it is written with: `rgb(10%, 20%,
+30%)` reaches a 16-bit image as 6554 / 13107 / 19661 and a float image
+as 0.1 / 0.2 / 0.3, and `rgba(255, 0, 0, 0.3)` has alpha 0.3, not
+77 / 255.
 
 ## ImageMagick pseudo-image parity
 
@@ -460,6 +490,12 @@ the gradient vector's start pixel, while this crate renders the defined
 value. `extent` also takes `closest-side` / `farthest-side` /
 `closest-corner` / `farthest-corner`, circles measured from the radial
 centre (ImageMagick has no such extents; these are additions).
+Colours written as X11 names or as `rgb()` / `gray()` / `hsl()` / `hsv()`
+/ `hsb()` / `hwb()` functions give the same 16-bit samples as
+`magick … -depth 16` (within one level across a gradient). The `lab()`
+/ `lch()` / `oklab()` / `oklch()` and `cmyk()` functions name an sRGB
+colour here (the CSS Color 4 definitions), where ImageMagick switches
+the whole image to that colour model, so those are not comparable.
 `plasma:c1-c2` / `plasma:fractal` match ImageMagick's
 statistics (gradient direction, noise spread, smoothness), not its
 pixels, because the plasma recursion and random source are not
