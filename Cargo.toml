@@ -14,7 +14,7 @@ keywords = ["multimedia", "synthesis", "testpatterns", "fractal", "pure-rust"]
 categories = ["multimedia"]
 
 [dependencies]
-oxideav-core = "0.1"
+oxideav-core = "0.3"
 # Colour models (Oklab, CIELAB, chromatic adaptation) for the gradient
 # interpolation spaces.
 oxideav-pixfmt = "0.1"
