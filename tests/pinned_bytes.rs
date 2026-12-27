@@ -48,8 +48,15 @@ const PINS: &[(&str, u64)] = &[
         0xa8efd9873993e555,
     ),
     (
-        "generate://gradient?from=rgba(255,0,0,0.5)&to=blue&vector=5,7,50,40&w=64&h=48",
+        "generate://gradient?from=%23ff000080&to=blue&vector=5,7,50,40&w=64&h=48",
         0xadeda28baed56266,
+    ),
+    // Functional colours are read at the precision they are written
+    // with (alpha 0.5, not 128 / 255) since the release after 0.1.7;
+    // pinned from that build.
+    (
+        "generate://gradient?from=rgba(255,0,0,0.5)&to=blue&vector=5,7,50,40&w=64&h=48",
+        0xb7652528255b3123,
     ),
     (
         "generate://gradient?from=red&to=blue&vector=1,1,60,45&bbox=40x30%2B8%2B6&w=64&h=48",

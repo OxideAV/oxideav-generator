@@ -2019,6 +2019,40 @@ impl GradientOptions {
     }
 }
 
+/// A colour given in one of the perceptual models — CIELAB or LCh(ab)
+/// relative to D50 (`L` 0–100), Oklab or OkLCh (`L` 0–1), hues in
+/// degrees — as straight encoded sRGB, clamped to the gamut. `Srgb`
+/// and `Linear` components come back encoded as well.
+pub(crate) fn model_to_srgb(space: GradientColorspace, v: [f64; 3]) -> [f64; 3] {
+    let rgb_to_xyz = RgbPrimaries::BT709.rgb_to_xyz();
+    let lin = match space {
+        GradientColorspace::Srgb => return v.map(|c| c.clamp(0.0, 1.0)),
+        GradientColorspace::Linear => v,
+        GradientColorspace::Oklab | GradientColorspace::Oklch => {
+            let lab = if space == GradientColorspace::Oklch {
+                lch_to_lab(v)
+            } else {
+                v
+            };
+            mat3_apply(&mat3_inverse(&rgb_to_xyz), oklab_to_xyz_d65(lab))
+        }
+        GradientColorspace::Lab | GradientColorspace::Lch => {
+            let lab = if space == GradientColorspace::Lch {
+                lch_to_lab(v)
+            } else {
+                v
+            };
+            let d50 = D50.to_xyz();
+            let adapt = bradford_adaptation(D65.to_xyz(), d50);
+            mat3_apply(
+                &mat3_inverse(&mat3_mul(&adapt, &rgb_to_xyz)),
+                lab_to_xyz(lab, d50),
+            )
+        }
+    };
+    lin.map(|c| linear_to_srgb(c.clamp(0.0, 1.0)))
+}
+
 /// sRGB electro-optical transfer (CSS Color 4 §10.2 `lin_sRGB`).
 #[inline]
 fn srgb_to_linear(c: f64) -> f64 {

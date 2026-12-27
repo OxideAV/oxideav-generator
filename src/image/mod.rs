@@ -28,6 +28,7 @@ pub mod pattern;
 pub mod plasma;
 pub mod ramp;
 pub mod random;
+mod x11_names;
 pub mod xc;
 
 /// Row-major RGBA8 image — 4 bytes per pixel, `width * height * 4`

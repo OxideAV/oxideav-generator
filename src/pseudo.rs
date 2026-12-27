@@ -517,6 +517,43 @@ mod tests {
     }
 
     #[test]
+    fn colour_vocabulary_of_the_specifications() {
+        // X11 shades, hexcone / whiteness-blackness colours and
+        // negative components inside a function all split correctly.
+        let img = render("gradient:red3-SteelBlue4", 4, 9).unwrap();
+        assert_eq!(img.as_u8().unwrap()[..4], [205, 0, 0, 255]);
+        assert_eq!(img.as_u8().unwrap()[4 * 4 * 8..][..4], [54, 100, 139, 255]);
+        let img = render("radial-gradient:hsb(120,100%,100%)-hwb(0,0%,0%)", 9, 9).unwrap();
+        assert_eq!(img.pixel(4, 4), [0.0, 1.0, 0.0, 1.0]);
+        let img = render("gradient:lab(50,-20,30)-oklch(0.7,0.1,120)", 3, 5).unwrap();
+        let want = crate::image::palette::parse_color("lab(50,-20,30)").unwrap();
+        assert_eq!(img.as_u8().unwrap()[..4], want);
+        assert!(render("plasma:cmyk(0,1,1,0)-LightGoldenrod", 8, 8).is_ok());
+        // Deep output receives functional colours at full precision.
+        let deep = |spec: &str| {
+            PseudoImage::parse_sized(spec, 2, 2)
+                .unwrap()
+                .with_depth(SampleDepth::U16)
+                .with_channels(Channels::Rgba)
+                .render()
+                .unwrap()
+        };
+        assert_eq!(
+            deep("xc:rgba(10%,20%,30%,0.3)").as_u16().unwrap()[..4],
+            [6554, 13107, 19661, 19661]
+        );
+        let g = deep("gradient:rgb(10%,20%,30%)-hsl(200,40%,70%)");
+        assert_eq!(g.as_u16().unwrap()[..3], [6554, 13107, 19661]);
+        assert_eq!(g.as_u16().unwrap()[8..11], [38010, 48496, 53739]);
+        let float = PseudoImage::parse_sized("xc:rgba(10%,20%,30%,0.3)", 1, 1)
+            .unwrap()
+            .with_depth(SampleDepth::F32)
+            .render()
+            .unwrap();
+        assert_eq!(float.as_f32().unwrap(), &[0.1, 0.2, 0.3, 0.3]);
+    }
+
+    #[test]
     fn hald_patterns_noise_and_charts_resolve() {
         let hald = render("hald:3", 1, 1).unwrap();
         assert_eq!((hald.width, hald.height), (27, 27));

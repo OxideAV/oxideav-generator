@@ -383,6 +383,83 @@ fn radial_center_radii_and_vectors() {
     check_gradient(true, 5, 5, "red-blue", &[("bounding-box", "3x3+1+1")]);
 }
 
+// ───────────────────────── colour vocabulary ─────────────────────────
+
+/// `magick -size WxH <spec> -depth 16 rgba:-` → RGBA16 samples.
+fn magick_rgba16(w: u32, h: u32, spec: &str) -> Vec<u16> {
+    let out = Command::new("magick")
+        .args(["-size", &format!("{w}x{h}"), spec])
+        .args(["-depth", "16", "-endian", "LSB", "rgba:-"])
+        .output()
+        .expect("spawn magick");
+    assert!(
+        out.status.success(),
+        "magick {spec:?} failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(out.stdout.len(), (w * h * 8) as usize, "magick {spec:?}");
+    out.stdout
+        .chunks(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .collect()
+}
+
+/// Colour forms that name an sRGB colour on both sides: X11 shades,
+/// hexcone and whiteness / blackness functions, percentages and
+/// fractional alpha. At 16 bits the stills must agree within one
+/// level, which an 8-bit reading of the colour cannot do.
+#[test]
+fn colour_forms_agree_at_sixteen_bits() {
+    if !magick_available() {
+        return;
+    }
+    use oxideav_generator::image::canvas::SampleDepth;
+    use oxideav_generator::pseudo::PseudoImage;
+    for colours in [
+        "red3-SteelBlue4",
+        "DodgerBlue-LightGoldenrod",
+        "snow4-NavyBlue",
+        "hsb(120,100%,100%)-black",
+        "hsv(200,40%,70%)-white",
+        "hsb(75,50%,50%)-hsv(310,25%,90%)",
+        "hwb(120,10%,20%)-hwb(30,40%,5%)",
+        "rgb(10%,20%,30%)-white",
+        "rgb(10.5,20.25,30)-gray(33%)",
+        "rgba(255,0,0,0.25)-rgba(0,0,255,0.75)",
+        "hsl(120,100%,50%)-hsla(0,100%,50%,0.3)",
+        "rgb(100%,0%,0%)-graya(50%,0.5)",
+    ] {
+        for kind in ["gradient", "radial-gradient"] {
+            let spec = format!("{kind}:{colours}");
+            let (w, h) = (23, 17);
+            let theirs = magick_rgba16(w, h, &spec);
+            let ours = PseudoImage::parse_sized(&spec, w, h)
+                .unwrap()
+                .with_depth(SampleDepth::U16)
+                .render()
+                .unwrap();
+            let ours = ours.as_u16().unwrap();
+            // Skip the gradient vector's start pixel (see the module
+            // docs): the first pixel of a linear gradient.
+            let skip = if kind == "gradient" { 4 } else { 0 };
+            for (i, (a, b)) in ours.iter().zip(&theirs).enumerate().skip(skip) {
+                assert!(
+                    a.abs_diff(*b) <= 1,
+                    "{spec}: sample {i} ours {a} vs magick {b}"
+                );
+            }
+        }
+        let spec = format!("xc:{}", colours.split_once('-').unwrap().0);
+        let theirs = magick_rgba16(2, 2, &spec);
+        let ours = PseudoImage::parse_sized(&spec, 2, 2)
+            .unwrap()
+            .with_depth(SampleDepth::U16)
+            .render()
+            .unwrap();
+        assert_eq!(ours.as_u16().unwrap(), &theirs[..], "{spec}");
+    }
+}
+
 // ───────────────────────── plasma (statistical) ─────────────────────────
 
 #[test]
