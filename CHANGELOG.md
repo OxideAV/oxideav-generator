@@ -6,6 +6,13 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 
 ## [Unreleased]
 
+## [0.1.8](https://github.com/OxideAV/oxideav-generator/compare/v0.1.7...v0.1.8) - 2026-12-27
+
+### Other
+
+- bench, README, CHANGELOG: colour vocabulary and its measured cost
+- colour parser: X11 names, hsv / hwb / cmyk / lab / lch / oklab / oklch functions, full-precision functional colours
+
 ### Added
 
 - Colour parser: the 318 X11 colour names that are not CSS names — the
