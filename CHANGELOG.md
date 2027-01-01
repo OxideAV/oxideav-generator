@@ -6,6 +6,13 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 
 ## [Unreleased]
 
+## [0.1.10](https://github.com/OxideAV/oxideav-generator/compare/v0.1.9...v0.1.10) - 2027-01-01
+
+### Added
+
+- render full-precision Hald tables in contiguous RGB ramps
+- deliver packed float stills through generator sources and filters
+
 ## [0.1.9](https://github.com/OxideAV/oxideav-generator/compare/v0.1.8...v0.1.9) - 2026-12-27
 
 ### Other
