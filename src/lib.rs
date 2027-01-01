@@ -78,8 +78,7 @@
 //!   `ramp` (per-channel quantised gradient ramp at a configurable
 //!   `bits=1..=8` depth — exact integer level / code closed form, the
 //!   banding / dithering / bit-depth-conversion probe),
-//!   `hald` (identity Hald CLUT at level `N` — `N³ × N³`, byte-identical
-//!   to `magick hald:N -depth 8`).
+//!   `hald` (an `N³ × N³` identity Hald CLUT with `N²` samples per axis).
 //! - **Procedural images** — Mandelbrot + Julia fractals, plasma
 //!   (recursive midpoint displacement; palette, ImageMagick-style
 //!   `plasma:c1-c2` two-colour and `plasma:fractal` random-corner

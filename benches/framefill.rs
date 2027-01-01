@@ -137,5 +137,26 @@ fn audio_benches(c: &mut Criterion) {
     g.finish();
 }
 
-criterion_group!(benches, video_benches, image_benches, audio_benches);
+fn hald_benches(c: &mut Criterion) {
+    let mut g = c.benchmark_group("hald-level-8");
+    for depth in ["8", "16", "float"] {
+        let q = map(&[("level", "8"), ("depth", depth)]);
+        g.bench_function(depth, |b| {
+            b.iter(|| {
+                oxideav_generator::image::render_still("hald", black_box(&q))
+                    .unwrap()
+                    .unwrap()
+            })
+        });
+    }
+    g.finish();
+}
+
+criterion_group!(
+    benches,
+    video_benches,
+    image_benches,
+    audio_benches,
+    hald_benches
+);
 criterion_main!(benches);

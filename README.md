@@ -213,11 +213,11 @@ from `image::render_still` without a video frame wrapper.
 
 16-bit samples are `round(65535·v)`; 8-bit samples are that value
 rounded to 8 bits, which equals `round(255·v)` — the 8-bit image is
-the rounded float image. Gradients, solids, patterns, charts, random
+the rounded float image. Gradients, Hald tables, solids, patterns, charts, random
 fields and ramp-coloured noise are evaluated at full precision in
 every depth; two-colour and fractal plasma keep the fractional part of
 their displacement over an 8-bit base; generators defined on 8-bit
-levels (palette noise, fractals, `ramp`, `hald`, `label`) are widened
+levels (palette noise, fractals, `ramp`, `label`) are widened
 exactly. Colours written as 16-bit hex (`#RRRRGGGGBBBB`) keep all 16
 bits.
 
@@ -503,8 +503,9 @@ the whole image to that colour model, so those are not comparable.
 `plasma:c1-c2` / `plasma:fractal` match ImageMagick's
 statistics (gradient direction, noise spread, smoothness), not its
 pixels, because the plasma recursion and random source are not
-documented. `hald:N` is byte-identical to `magick hald:N -depth 8`
-(levels 2–16; a level below 2 selects 8, fractions truncate).
+documented. `hald:N` matches the 16-bit grid of `magick hald:N -depth 16`.
+Eight-bit output rounds each 16-bit sample to the nearest byte. Levels
+range from 2 to 16. A level below 2 selects 8 and fractions truncate.
 
 ## Determinism
 

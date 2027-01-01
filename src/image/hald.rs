@@ -17,9 +17,8 @@
 //! CLUT reproduces that transform; the untouched image is the identity
 //! table. Alpha is always opaque.
 //!
-//! Values quantise through 16 bits and then to 8 bits, both rounding
-//! half-up, so output is byte-identical to `magick hald:N -depth 8
-//! rgba:-` (checked by `tests/magick_parity.rs`).
+//! Integer output rounds to 16 bits before narrowing to 8 bits. Float
+//! output stores each grid coordinate directly.
 //!
 //! Level rules (taken from the `magick` binary's behaviour): a
 //! fractional level truncates, a level below 2 selects the default
@@ -32,6 +31,7 @@ use std::collections::BTreeMap;
 use oxideav_core::{Error, Result};
 
 use super::Rgba8Image;
+use super::canvas::{self, Channels, Dither, Field, Image, RenderConfig, SampleDepth, Samples};
 
 /// Level used when none is given, or when the level is below 2.
 pub const DEFAULT_LEVEL: u32 = 8;
@@ -56,46 +56,133 @@ pub fn effective_level(level: f64) -> Result<u32> {
     Ok(l as u32)
 }
 
-/// Render the identity Hald CLUT at `level` (already normalised by
-/// [`effective_level`]; values outside `2..=MAX_LEVEL` are normalised
-/// the same way).
-pub fn render_level(level: u32) -> Result<Rgba8Image> {
-    let level = effective_level(level as f64)?;
-    let n = (level * level) as usize;
-    let side = level * level * level;
-    let max = (n - 1) as u32;
-    // 8-bit code for each grid index (Q16 then 8-bit, half-up).
-    let codes: Vec<u8> = (0..n as u32)
-        .map(|i| {
-            let q16 = (i * 65535 + max / 2) / max;
-            ((q16 + 128) / 257) as u8
-        })
-        .collect();
-    let mut img = Rgba8Image::new(side, side);
-    for (i, px) in img.pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-        px[0] = codes[i % n];
-        px[1] = codes[(i / n) % n];
-        px[2] = codes[i / (n * n)];
-        px[3] = 255;
-    }
-    Ok(img)
+/// Shared representation for normalised colours, grey conversion and
+/// rendering a band without allocating the entire table.
+struct Identity {
+    side: u32,
+    codes: Vec<f64>,
 }
 
-/// Render from a `generate://hald?…` query.
-///
-/// | Key     | Default | Meaning                                         |
-/// |---------|---------|-------------------------------------------------|
-/// | `level` | 8       | Hald level `N`; image is `N³ × N³`, `N²` samples per channel. Fractions truncate, `< 2` → 8, max 16. |
-///
-/// `w` / `h` are ignored: the level alone fixes the size.
-pub fn render(query: &BTreeMap<String, String>) -> Result<Rgba8Image> {
+impl Identity {
+    fn new(level: u32) -> Self {
+        let n = level * level;
+        Self {
+            side: level.pow(3),
+            codes: (0..n).map(|i| f64::from(i) / f64::from(n - 1)).collect(),
+        }
+    }
+}
+
+impl Field for Identity {
+    fn width(&self) -> u32 {
+        self.side
+    }
+    fn height(&self) -> u32 {
+        self.side
+    }
+    fn fill_row(&self, y: u32, x0: u32, out: &mut [[f64; 4]]) {
+        let n = self.codes.len();
+        let start = (y * self.side + x0) as usize;
+        for (i, px) in (start..).zip(out) {
+            *px = [
+                self.codes[i % n],
+                self.codes[(i / n) % n],
+                self.codes[i / (n * n)],
+                1.0,
+            ];
+        }
+    }
+}
+
+/// Emit contiguous red ramps. Green and blue change only between ramps.
+fn packed<T: Copy>(codes: &[T], alpha: bool) -> Vec<T> {
+    let n = codes.len();
+    let channels = if alpha { 4 } else { 3 };
+    let mut data = vec![codes[0]; n.pow(3) * channels];
+    for (&blue, slab) in codes.iter().zip(data.chunks_exact_mut(n * n * channels)) {
+        for (&green, row) in codes.iter().zip(slab.chunks_exact_mut(n * channels)) {
+            if alpha {
+                for (&red, pixel) in codes.iter().zip(row.as_chunks_mut::<4>().0) {
+                    *pixel = [red, green, blue, codes[n - 1]];
+                }
+            } else {
+                for (&red, pixel) in codes.iter().zip(row.as_chunks_mut::<3>().0) {
+                    *pixel = [red, green, blue];
+                }
+            }
+        }
+    }
+    data
+}
+
+fn ramp16(n: u32) -> Vec<u16> {
+    let max = n - 1;
+    (0..n)
+        .map(|i| ((i * 65535 + max / 2) / max) as u16)
+        .collect()
+}
+
+fn ramp8(n: u32) -> Vec<u8> {
+    ramp16(n)
+        .into_iter()
+        .map(|code| ((u32::from(code) + 128) / 257) as u8)
+        .collect()
+}
+
+/// Render an opaque 8-bit RGBA identity table.
+pub fn render_level(level: u32) -> Result<Rgba8Image> {
+    let level = effective_level(f64::from(level))?;
+    let side = level.pow(3);
+    Ok(Rgba8Image {
+        width: side,
+        height: side,
+        pixels: packed(&ramp8(level * level), true),
+    })
+}
+
+fn level_from_query(query: &BTreeMap<String, String>) -> Result<u32> {
     let level = match query.get("level").map(|s| s.trim()) {
         None | Some("") => DEFAULT_LEVEL as f64,
         Some(s) => s
             .parse::<f64>()
             .map_err(|_| Error::invalid(format!("hald: level {s:?} is not a number")))?,
     };
-    render_level(effective_level(level)?)
+    effective_level(level)
+}
+
+/// Render an identity table. The level sets the side length, so `w` and
+/// `h` are ignored.
+pub fn render(query: &BTreeMap<String, String>) -> Result<Rgba8Image> {
+    render_level(level_from_query(query)?)
+}
+
+/// Render a Hald table at the requested precision and channel count.
+pub fn render_image(query: &BTreeMap<String, String>) -> Result<Image> {
+    let cfg = RenderConfig::from_query(query)?;
+    let level = level_from_query(query)?;
+    if !matches!(cfg.channels, Channels::Rgb | Channels::Rgba)
+        || cfg.dither != Dither::None
+        || cfg.threads > 1
+    {
+        return Ok(canvas::render(&Identity::new(level), &cfg));
+    }
+    let n = level * level;
+    let side = level.pow(3);
+    let alpha = cfg.channels == Channels::Rgba;
+    let samples = match cfg.depth {
+        SampleDepth::U8 => Samples::U8(packed(&ramp8(n), alpha)),
+        SampleDepth::U16 => Samples::U16(packed(&ramp16(n), alpha)),
+        SampleDepth::F32 => {
+            let codes: Vec<_> = (0..n).map(|i| i as f32 / (n - 1) as f32).collect();
+            Samples::F32(packed(&codes, alpha))
+        }
+    };
+    Ok(Image {
+        width: side,
+        height: side,
+        channels: cfg.channels,
+        samples,
+    })
 }
 
 #[cfg(test)]
@@ -118,6 +205,38 @@ mod tests {
         for i in 0..64usize {
             let px = &img.pixels[i * 4..i * 4 + 4];
             assert_eq!(px, [s[i % 4], s[(i / 4) % 4], s[i / 16], 255], "pixel {i}");
+        }
+    }
+
+    #[test]
+    fn deep_channels_are_evaluated_on_the_original_lattice() {
+        let mut query = q("3");
+        query.insert("channels".into(), "rgb".into());
+        query.insert("depth".into(), "16".into());
+        let img = render_image(&query).unwrap();
+        assert_eq!(&img.as_u16().unwrap()[3..6], &[8192, 0, 0]);
+        query.insert("depth".into(), "float".into());
+        let img = render_image(&query).unwrap();
+        assert_eq!(&img.as_f32().unwrap()[3..6], &[0.125, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn packed_ramps_match_the_threaded_canvas() {
+        for level in ["2", "3", "5", "8"] {
+            for channels in ["rgb", "rgba"] {
+                for depth in ["8", "16", "float"] {
+                    let mut query = q(level);
+                    query.insert("channels".into(), channels.into());
+                    query.insert("depth".into(), depth.into());
+                    let packed = render_image(&query).unwrap();
+                    query.insert("threads".into(), "3".into());
+                    let threaded = render_image(&query).unwrap();
+                    assert!(
+                        packed == threaded,
+                        "level {level}, {channels}, depth {depth}"
+                    );
+                }
+            }
         }
     }
 

@@ -95,7 +95,7 @@ pub fn render_still(kind: &str, query: &BTreeMap<String, String>) -> Option<Resu
         "pattern" => pattern::render_image(query),
         "grating" => widen(grating::render(query)),
         "ramp" => widen(ramp::render(query)),
-        "hald" => widen(hald::render(query)),
+        "hald" => hald::render_image(query),
         #[cfg(feature = "label")]
         "label" => widen(label::render(query)),
         #[cfg(not(feature = "label"))]
