@@ -364,7 +364,8 @@ impl Image {
     /// The framework pixel format of this image's byte form
     /// ([`Image::to_le_bytes`]): `Gray8` / `Ya8` / `Rgb24` / `Rgba` at
     /// 8 bits, `Gray16Le` / `Ya16Le` / `Rgb48Le` / `Rgba64Le` at 16.
-    /// Float images have no framework pixel format (`None`).
+    /// Packed float frames support grey, RGB and RGBA. Grey plus alpha
+    /// is available through the canvas API only.
     pub fn pixel_format(&self) -> Option<PixelFormat> {
         pixel_format_of(self.depth(), self.channels)
     }
@@ -379,6 +380,15 @@ impl Image {
         self.width as usize * self.channels.count() * bytes
     }
 
+    /// Consume the image as packed, little-endian rows. Reuses the
+    /// original allocation for all 8-bit layouts.
+    pub fn into_le_bytes(self) -> Vec<u8> {
+        match self.samples {
+            Samples::U8(bytes) => bytes,
+            _ => self.to_le_bytes(),
+        }
+    }
+
     /// Samples as little-endian bytes, row-major, no padding.
     pub fn to_le_bytes(&self) -> Vec<u8> {
         match &self.samples {
@@ -389,7 +399,7 @@ impl Image {
     }
 }
 
-/// Framework pixel format for a depth / layout pair, `None` for float.
+/// Framework pixel format, or `None` for floating-point grey plus alpha.
 pub fn pixel_format_of(depth: SampleDepth, channels: Channels) -> Option<PixelFormat> {
     Some(match (depth, channels) {
         (SampleDepth::U8, Channels::Gray) => PixelFormat::Gray8,
@@ -400,7 +410,10 @@ pub fn pixel_format_of(depth: SampleDepth, channels: Channels) -> Option<PixelFo
         (SampleDepth::U16, Channels::GrayAlpha) => PixelFormat::Ya16Le,
         (SampleDepth::U16, Channels::Rgb) => PixelFormat::Rgb48Le,
         (SampleDepth::U16, Channels::Rgba) => PixelFormat::Rgba64Le,
-        (SampleDepth::F32, _) => return None,
+        (SampleDepth::F32, Channels::Gray) => PixelFormat::GrayF32Le,
+        (SampleDepth::F32, Channels::Rgb) => PixelFormat::RgbF32Le,
+        (SampleDepth::F32, Channels::Rgba) => PixelFormat::RgbaF32Le,
+        (SampleDepth::F32, Channels::GrayAlpha) => return None,
     })
 }
 

@@ -111,14 +111,12 @@ pub fn render_still(kind: &str, query: &BTreeMap<String, String>) -> Option<Resu
     })
 }
 
-/// The framework pixel format of a rendered still, or an error for
-/// float samples (which have no framework pixel format yet).
+/// Map the image storage to a packed video layout before handing it to
+/// a URI source or a zero-input filter.
 pub(crate) fn frame_format(img: &canvas::Image) -> Result<oxideav_core::PixelFormat> {
     img.pixel_format().ok_or_else(|| {
         Error::Unsupported(
-            "float samples have no framework pixel format; request depth=8 or depth=16 here, \
-             or call the generator API directly for float output"
-                .into(),
+            "float grey plus alpha has no packed video layout. Use channels=rgba or call the canvas API directly".into(),
         )
     })
 }

@@ -179,10 +179,7 @@ impl SingleImageFrameSource {
             pts: Some(0),
             planes: vec![VideoPlane {
                 stride: img.stride(),
-                data: match img.samples {
-                    crate::image::canvas::Samples::U8(v) => v,
-                    _ => img.to_le_bytes(),
-                },
+                data: img.into_le_bytes(),
             }],
         };
         Ok(Self {

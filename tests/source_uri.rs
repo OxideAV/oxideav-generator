@@ -678,6 +678,9 @@ fn still_images_honour_depth_and_channels() {
         ("&depth=16&channels=rgb", PixelFormat::Rgb48Le, 6),
         ("&depth=16&channels=gray", PixelFormat::Gray16Le, 2),
         ("&depth=16&channels=graya", PixelFormat::Ya16Le, 4),
+        ("&depth=float", PixelFormat::RgbaF32Le, 16),
+        ("&depth=f32&channels=rgb", PixelFormat::RgbF32Le, 12),
+        ("&depth=32f&channels=gray", PixelFormat::GrayF32Le, 4),
     ] {
         for kind in [
             "gradient?from=black&to=white&direction=East",
@@ -715,10 +718,10 @@ fn still_images_honour_depth_and_channels() {
 }
 
 #[test]
-fn float_depth_is_refused_on_the_frame_path() {
+fn unsupported_depth_and_layout_combinations_are_rejected() {
     let reg = registry();
-    let err = match reg.open("generate://gradient?depth=float&w=4&h=4") {
-        Ok(_) => panic!("float frames have no pixel format"),
+    let err = match reg.open("generate://gradient?depth=float&channels=graya&w=4&h=4") {
+        Ok(_) => panic!("float grey plus alpha has no packed layout"),
         Err(e) => format!("{e}"),
     };
     assert!(err.contains("float"), "{err}");

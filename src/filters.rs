@@ -177,7 +177,7 @@ fn make_image(
             pts: Some(0),
             planes: vec![VideoPlane {
                 stride: img.stride(),
-                data: img.to_le_bytes(),
+                data: img.into_le_bytes(),
             }],
         };
         Ok(Box::new(SingleFrameFilter {

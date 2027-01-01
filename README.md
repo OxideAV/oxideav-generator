@@ -205,7 +205,11 @@ twelve formats:
 | --------- | --------------- | -------- | --------- | ---------------- |
 | `8`       | `Gray8`         | `Ya8`    | `Rgb24`   | `Rgba`           |
 | `16`      | `Gray16Le`      | `Ya16Le` | `Rgb48Le` | `Rgba64Le`       |
-| `float`   | f32, direct API only (the framework has no float pixel format) ||||
+| `float`   | `GrayF32Le`    | canvas API only | `RgbF32Le` | `RgbaF32Le` |
+
+For example, `generate://gradient?depth=float&channels=rgb` delivers
+packed, little-endian RGB samples. Float grey plus alpha is available
+from `image::render_still` without a video frame wrapper.
 
 16-bit samples are `round(65535·v)`; 8-bit samples are that value
 rounded to 8 bits, which equals `round(255·v)` — the 8-bit image is

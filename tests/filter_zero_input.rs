@@ -210,3 +210,39 @@ fn audio_synth_filter_has_zero_input_ports() {
     assert!(filter.input_ports().is_empty());
     assert_eq!(filter.output_ports().len(), 1);
 }
+
+#[test]
+fn float_gradient_advertises_matching_samples_and_layout() {
+    use oxideav_core::{PixelFormat, filter::PortParams};
+    let ctx = make_ctx();
+    let params = serde_json::json!({
+        "from":"black", "to":"white", "direction":"East", "depth":"float",
+        "channels":"rgb", "w":5, "h":1,
+    });
+    let mut f = ctx.filters.make("image.gradient", &params, &[]).unwrap();
+    assert!(matches!(
+        f.output_ports()[0].params,
+        PortParams::Video {
+            width: 5,
+            height: 1,
+            format: PixelFormat::RgbF32Le,
+            ..
+        }
+    ));
+    let mut sink = CollectCtx { frames: vec![] };
+    f.flush(&mut sink).unwrap();
+    f.flush(&mut sink).unwrap();
+    let [Frame::Video(frame)] = sink.frames.as_slice() else {
+        panic!("expected one float frame")
+    };
+    let plane = &frame.planes[0];
+    assert_eq!(plane.stride, 60);
+    let samples: Vec<_> = plane
+        .data
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|v| f32::from_le_bytes(*v))
+        .collect();
+    assert_eq!(samples, [0., 0.25, 0.5, 0.75, 1.].map(|v| [v; 3]).concat());
+}
